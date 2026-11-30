@@ -4,10 +4,10 @@ provider "aws" {
 }
 
 resource "aws_instance" "my_ec2" {
-  ami           = "ami-0fc046003f946a104"
-  instance_type = "t2.micro"
-
-  subnet_id = "subnet-07a1b04028081083e"
+  ami                         = "ami-0fc046003f946a104"
+  instance_type               = "t2.micro"
+  subnet_id                   = "subnet-07a1b04028081083e"
+  associate_public_ip_address = true
 
   tags = {
     Name = "GitHub-Actions-EC2"
