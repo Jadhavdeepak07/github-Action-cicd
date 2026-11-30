@@ -1,40 +1,59 @@
+
 name: Terraform Deploy
 
 on:
   workflow_dispatch:
 
-permissions:
-  id-token: write
-  contents: read
+  # Enable automatic deployment on push later
+  # push:
+  #   branches:
+  #     - main
 
 jobs:
-  terraform:
-    name: Terraform CI/CD
+
+  # JOB 1: TERRAFORM PLAN
+  terraform-plan:
+    name: Terraform Plan
     runs-on: ubuntu-latest
 
+    environment: dev
+
+    env:
+      AWS_ACCESS_KEY_ID: ${{ secrets.AWS_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+      AWS_DEFAULT_REGION: ap-south-1
+
     steps:
+      # 1. Checkout Code
       - name: Checkout Code
-        uses: actions/checkout@v5
+        uses: actions/checkout@v4
 
-      - name: Configure AWS Credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
-          aws-region: ap-south-1
-
-      - name: Verify AWS Identity
-        run: aws sts get-caller-identity
-
-      - name: Terraform Setup
+      # 2. Setup Terraform
+      - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8
 
+      # 3. Verify AWS Credentials
+      - name: Verify AWS Identity
+        run: aws sts get-caller-identity
+
+      # 4. Terraform Init
       - name: Terraform Init
         run: terraform init
 
+      # 5. Terraform Validate
       - name: Terraform Validate
         run: terraform validate
 
+      # 6. Terraform Plan
       - name: Terraform Plan
-        run: terraform plan
+        run: terraform plan -out=tfplan
+
+      # 7. Upload Terraform Plan
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan
+          path: tfplan
+          retention-days: 1
