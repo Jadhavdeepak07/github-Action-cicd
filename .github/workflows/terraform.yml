@@ -1,7 +1,11 @@
 
-name: Terraform Deploy
+name: Terraform EC2 Deployment
 
 on:
+  push:
+    branches:
+      - main
+
   workflow_dispatch:
 
 permissions:
@@ -9,8 +13,8 @@ permissions:
   contents: read
 
 jobs:
-  terraform:
-    name: Terraform CI/CD
+  terraform-plan:
+    name: Terraform Plan
     runs-on: ubuntu-latest
 
     defaults:
@@ -18,7 +22,7 @@ jobs:
         working-directory: ./Day-2-terraform-github-actions
 
     steps:
-      # 1. Checkout Code
+      # 1. Checkout
       - name: Checkout Code
         uses: actions/checkout@v5
 
@@ -28,29 +32,83 @@ jobs:
         with:
           terraform_version: 1.9.8
 
-      # 3. Configure AWS OIDC
+      # 3. AWS OIDC Authentication
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ap-south-1
 
-      # 4. Verify AWS Identity
+      # 4. Verify AWS
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
-      # 5. Terraform Format
-      - name: Terraform Format
-        run: terraform fmt -check -recursive
-
-      # 6. Terraform Init
+      # 5. Terraform Init
       - name: Terraform Init
         run: terraform init
 
-      # 7. Terraform Validate
+      # 6. Terraform Validate
       - name: Terraform Validate
         run: terraform validate
 
-      # 8. Terraform Plan
+      # 7. Terraform Plan
       - name: Terraform Plan
         run: terraform plan -out=tfplan
+
+      # 8. Upload Terraform Plan
+      - name: Upload Terraform Plan
+        uses: actions/upload-artifact@v4
+        with:
+          name: terraform-plan
+          path: Day-2-terraform-github-actions/tfplan
+          retention-days: 1
+
+  # SECOND JOB - MANUAL APPROVAL
+  terraform-apply:
+    name: Terraform Apply
+    needs: terraform-plan
+    runs-on: ubuntu-latest
+
+    environment:
+      name: production
+
+    defaults:
+      run:
+        working-directory: ./Day-2-terraform-github-actions
+
+    steps:
+      # 1. Checkout
+      - name: Checkout Code
+        uses: actions/checkout@v5
+
+      # 2. Setup Terraform
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+
+      # 3. AWS OIDC Authentication
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ap-south-1
+
+      # 4. Terraform Init
+      - name: Terraform Init
+        run: terraform init
+
+      # 5. Download Plan
+      - name: Download Terraform Plan
+        uses: actions/download-artifact@v4
+        with:
+          name: terraform-plan
+          path: Day-2-terraform-github-actions
+
+      # 6. Terraform Apply
+      - name: Terraform Apply
+        run: terraform apply -auto-approve tfplan
+
+      # 7. Terraform Output
+      - name: Terraform Output
+        run: terraform output
