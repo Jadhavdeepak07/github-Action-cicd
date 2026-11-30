@@ -18,7 +18,7 @@ jobs:
         working-directory: ./Day-2-terraform-github-actions
 
     steps:
-      # 1. Checkout
+      # 1. Checkout Code
       - name: Checkout Code
         uses: actions/checkout@v5
 
@@ -28,25 +28,29 @@ jobs:
         with:
           terraform_version: 1.9.8
 
-      # 3. Configure AWS Credentials using OIDC
+      # 3. Configure AWS OIDC
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ap-south-1
 
-      # 4. Verify AWS Credentials
+      # 4. Verify AWS Identity
       - name: Verify AWS Identity
         run: aws sts get-caller-identity
 
-      # 5. Terraform Init
+      # 5. Terraform Format
+      - name: Terraform Format
+        run: terraform fmt -check -recursive
+
+      # 6. Terraform Init
       - name: Terraform Init
         run: terraform init
 
-      # 6. Terraform Validate
+      # 7. Terraform Validate
       - name: Terraform Validate
         run: terraform validate
 
-      # 7. Terraform Plan
+      # 8. Terraform Plan
       - name: Terraform Plan
         run: terraform plan -out=tfplan
